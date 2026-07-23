@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Assistente de Conversas</title>
+<style>
+  :root{
+    --bg:#0f1115;--card:#171a21;--line:#262a33;--txt:#e7e9ee;--muted:#9aa0ac;
+    --accent:#7c9cff;--alto:#ff6b6b;--medio:#ffb454;--baixo:#4fd18b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  .wrap{max-width:880px;margin:0 auto;padding:24px 16px 72px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+  label{display:block;font-size:13px;color:var(--muted);margin:14px 0 6px}
+  input,textarea,select{width:100%;padding:11px;background:var(--card);color:var(--txt);
+    border:1px solid var(--line);border-radius:11px;font:inherit}
+  textarea{min-height:150px;resize:vertical}
+  details{margin-top:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  summary{cursor:pointer;padding:12px 14px;font-weight:600;font-size:14px}
+  details .in{padding:0 14px 14px}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>div{flex:1;min-width:200px}
+  button.acao{margin-top:16px;background:var(--accent);color:#0b0e14;border:0;
+    border-radius:12px;padding:13px 20px;font-weight:700;font-size:16px;cursor:pointer}
+  button.acao:disabled{opacity:.5;cursor:default}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px}
+  .card h2{margin:0 0 10px;font-size:16px}
+  .risco{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;font-weight:700}
+  .risco.alto{background:rgba(255,107,107,.15);color:var(--alto)}
+  .risco.medio{background:rgba(255,180,84,.15);color:var(--medio)}
+  .risco.baixo{background:rgba(79,209,139,.15);color:var(--baixo)}
+  .sinal{border-left:3px solid var(--line);padding:6px 0 6px 12px;margin:8px 0}
+  .sinal.alto{border-color:var(--alto)} .sinal.medio{border-color:var(--medio)} .sinal.baixo{border-color:var(--baixo)}
+  .sinal .tipo{font-weight:600}
+  .sinal .trecho{color:var(--muted);font-style:italic}
+  .sugestao{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+  .sugestao .tom{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--accent);font-weight:700}
+  .sugestao .texto{margin:6px 0;white-space:pre-wrap}
+  .sugestao .porque{color:var(--muted);font-size:13px}
+  .copiar{margin-top:6px;background:transparent;color:var(--accent);border:1px solid var(--accent);
+    border-radius:8px;padding:6px 12px;cursor:pointer}
+  .copiar.ok{color:var(--baixo);border-color:var(--baixo)}
+  .aviso{color:var(--muted);font-size:13px;margin-top:26px;border-top:1px solid var(--line);padding-top:12px}
+  .erro{color:var(--alto);margin-top:12px;white-space:pre-wrap}
+  .carregando{color:var(--muted);margin-top:16px}
+  .salvo{color:var(--baixo);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Assistente de Conversas</h1>
+  <p class="sub">Cole a conversa uma vez → veja os sinais de golpe e as respostas sugeridas.
+    Nada é enviado ao Grindr; você copia a resposta e cola lá manualmente.</p>
+
+  <details id="config">
+    <summary>⚙️ Configuração (faça isto uma vez)</summary>
+    <div class="in">
+      <label>Sua chave da API da Claude <span class="sub">— pegue em console.anthropic.com → API Keys. Fica salva só no seu navegador.</span></label>
+      <input id="apiKey" type="password" placeholder="sk-ant-..." autocomplete="off" />
+      <div class="row">
+        <div>
+          <label>Modelo</label>
+          <select id="modelo">
+            <option value="claude-opus-4-8">Opus 4.8 (melhor qualidade)</option>
+            <option value="claude-sonnet-5">Sonnet 5 (mais barato)</option>
+            <option value="claude-haiku-4-5">Haiku 4.5 (mais barato ainda)</option>
+          </select>
+        </div>
+      </div>
+      <label>Seu estilo e limites <span class="sub">(opcional, mas deixa as respostas com a sua cara)</span></label>
+      <textarea id="prefs" style="min-height:90px" placeholder="Ex: tom descontraído e direto, uso emoji, respostas curtas. Limites: não mando foto íntima antes de conversar, prefiro 1º encontro em local público, nunca mando dinheiro/dados."></textarea>
+      <div id="salvoMsg" class="salvo"></div>
+    </div>
+  </details>
+
+  <label>Conversa</label>
+  <textarea id="conversa" placeholder="Cole aqui a conversa (pode incluir quem falou o quê)…"></textarea>
+  <button class="acao" id="analisar">Analisar conversa</button>
+
+  <div id="status"></div>
+  <div id="golpe"></div>
+  <div id="respostas"></div>
+
+  <p class="aviso">Este assistente sugere; quem decide e envia é você. Ele não acessa sua conta,
+    não se passa por você automaticamente e não marca encontros.</p>
+</div>
+
+<script>
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+
+// ---- persistência local (só no navegador) ----
+const K={key:"ac_apikey",model:"ac_model",prefs:"ac_prefs"};
+function carregar(){
+  $("apiKey").value=localStorage.getItem(K.key)||"";
+  $("modelo").value=localStorage.getItem(K.model)||"claude-opus-4-8";
+  $("prefs").value=localStorage.getItem(K.prefs)||"";
+  if(!$("apiKey").value) $("config").open=true;
+}
+function salvar(){
+  localStorage.setItem(K.key,$("apiKey").value.trim());
+  localStorage.setItem(K.model,$("modelo").value);
+  localStorage.setItem(K.prefs,$("prefs").value.trim());
+  $("salvoMsg").textContent="Salvo ✓";
+  setTimeout(()=>$("salvoMsg").textContent="",1500);
+}
+["apiKey","modelo","prefs"].forEach(id=>$(id).addEventListener("change",salvar));
+carregar();
+
+// ---- esquema pedido ao modelo ----
+const SCHEMA={
+  type:"object",
+  properties:{
+    golpe:{type:"object",properties:{
+      nivel_de_risco:{type:"string",enum:["baixo","medio","alto"]},
+      resumo:{type:"string"},
+      sinais:{type:"array",items:{type:"object",properties:{
+        tipo:{type:"string"},trecho:{type:"string"},
+        gravidade:{type:"string",enum:["baixo","medio","alto"]},
+        explicacao:{type:"string"}
+      },required:["tipo","trecho","gravidade","explicacao"],additionalProperties:false}},
+      recomendacao:{type:"string"}
+    },required:["nivel_de_risco","resumo","sinais","recomendacao"],additionalProperties:false},
+    respostas:{type:"object",properties:{
+      sugestoes:{type:"array",items:{type:"object",properties:{
+        tom:{type:"string"},texto:{type:"string"},porque:{type:"string"}
+      },required:["tom","texto","porque"],additionalProperties:false}}
+    },required:["sugestoes"],additionalProperties:false}
+  },
+  required:["golpe","respostas"],additionalProperties:false
+};
+
+function sistema(prefs){
+  return `Você é o assistente pessoal de conversas de paquera do dono da conta. \
+Ele cola uma conversa e você faz DUAS coisas ao mesmo tempo, devolvendo um único JSON:
+
+1) DETECTAR GOLPE: aponte sinais de golpe/catfishing (pedido de dinheiro/gift card/cripto, \
+tentativa de sair do app para outra plataforma, sextortion, história inconsistente, \
+pressa exagerada, foto que parece de banco de imagens, amor cedo demais). Cite trechos \
+curtos como evidência ('' se não houver). Seja justo: se parecer legítimo, risco 'baixo'.
+
+2) SUGERIR RESPOSTAS: 2 a 3 respostas que o DONO poderia enviar, em primeira pessoa, no \
+estilo dele. Você nunca envia nada — só sugere. Respeite os limites e a segurança do dono: \
+não sugira mandar foto íntima antes de conversar, sair do app rápido, nem marcar encontro \
+por conta própria (quem marca é o dono). Se o outro lado for grosso, ofereça também uma \
+saída educada/curta (inclusive encerrar). Tons diferentes entre as opções.
+
+Estilo, limites e regras de segurança do dono:
+${prefs||"(não informado — use tom neutro, educado e prudente)"}`;
+}
+
+async function analisar(){
+  const apiKey=($("apiKey").value||"").trim();
+  const conversa=($("conversa").value||"").trim();
+  if(!apiKey){$("config").open=true;$("status").innerHTML="<p class='erro'>Cole sua chave da API na Configuração primeiro.</p>";return;}
+  if(!conversa){$("status").innerHTML="<p class='erro'>Cole uma conversa primeiro.</p>";return;}
+  salvar();
+  $("status").innerHTML="<p class='carregando'>Analisando…</p>";
+  $("golpe").innerHTML="";$("respostas").innerHTML="";$("analisar").disabled=true;
+  try{
+    const r=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{
+        "content-type":"application/json",
+        "x-api-key":apiKey,
+        "anthropic-version":"2023-06-01",
+        "anthropic-dangerous-direct-browser-access":"true"
+      },
+      body:JSON.stringify({
+        model:$("modelo").value,
+        max_tokens:2500,
+        system:sistema(($("prefs").value||"").trim()),
+        output_config:{format:{type:"json_schema",schema:SCHEMA}},
+        messages:[{role:"user",content:
+          "Conversa (a última mensagem é da outra pessoa, esperando minha resposta):\n\n"+conversa}]
+      })
+    });
+    const data=await r.json();
+    if(!r.ok){throw new Error((data&&data.error&&data.error.message)||("HTTP "+r.status));}
+    const txt=(data.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("");
+    const out=JSON.parse(txt);
+    $("status").innerHTML="";
+    renderGolpe(out.golpe);
+    renderRespostas(out.respostas);
+  }catch(e){
+    $("status").innerHTML="<p class='erro'>Erro: "+esc(e.message)+
+      "\n\nDicas: confira se a chave da API está certa e tem créditos. Se disser algo sobre CORS/rede, "+
+      "me avise — te passo um jeito alternativo de abrir.</p>";
+  }finally{$("analisar").disabled=false;}
+}
+
+function renderGolpe(g){
+  const sinais=(g.sinais||[]).map(s=>`
+    <div class="sinal ${esc(s.gravidade)}">
+      <div class="tipo">${esc(s.tipo)} <span class="risco ${esc(s.gravidade)}">${esc(s.gravidade)}</span></div>
+      ${s.trecho?`<div class="trecho">“${esc(s.trecho)}”</div>`:""}
+      <div>${esc(s.explicacao)}</div>
+    </div>`).join("");
+  $("golpe").innerHTML=`<div class="card">
+      <h2>🕵️ Sinais de golpe — risco: <span class="risco ${esc(g.nivel_de_risco)}">${esc(g.nivel_de_risco)}</span></h2>
+      <p>${esc(g.resumo)}</p>
+      ${sinais||"<p class='sub'>Nenhum sinal claro encontrado.</p>"}
+      <p><strong>Recomendação:</strong> ${esc(g.recomendacao)}</p>
+    </div>`;
+}
+function renderRespostas(res){
+  const itens=(res.sugestoes||[]).map((s,i)=>`
+    <div class="sugestao">
+      <div class="tom">${esc(s.tom)}</div>
+      <div class="texto" id="txt${i}">${esc(s.texto)}</div>
+      <div class="porque">${esc(s.porque)}</div>
+      <button class="copiar" data-i="${i}">Copiar</button>
+    </div>`).join("");
+  $("respostas").innerHTML=`<div class="card"><h2>💬 Respostas sugeridas</h2>${itens}</div>`;
+  document.querySelectorAll(".copiar").forEach(b=>{
+    b.addEventListener("click",async()=>{
+      const i=b.getAttribute("data-i");
+      try{await navigator.clipboard.writeText($("txt"+i).innerText);}catch(_){}
+      b.textContent="Copiado ✓";b.classList.add("ok");
+      setTimeout(()=>{b.textContent="Copiar";b.classList.remove("ok");},1500);
+    });
+  });
+}
+$("analisar").addEventListener("click",analisar);
+</script>
+</body>
+</html>
