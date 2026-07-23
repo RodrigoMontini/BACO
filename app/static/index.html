@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Assistente de Conversas</title>
+  <style>
+    :root {
+      --bg: #0f1115; --card: #171a21; --line: #262a33; --txt: #e7e9ee;
+      --muted: #9aa0ac; --accent: #7c9cff; --alto: #ff6b6b; --medio: #ffb454; --baixo: #4fd18b;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--txt);
+      font: 16px/1.5 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 14px; }
+    textarea { width: 100%; min-height: 160px; resize: vertical; padding: 12px;
+      background: var(--card); color: var(--txt); border: 1px solid var(--line);
+      border-radius: 12px; font: inherit; }
+    button.acao { margin-top: 12px; background: var(--accent); color: #0b0e14;
+      border: 0; border-radius: 12px; padding: 12px 18px; font-weight: 600;
+      font-size: 16px; cursor: pointer; }
+    button.acao:disabled { opacity: .5; cursor: default; }
+    .card { background: var(--card); border: 1px solid var(--line);
+      border-radius: 14px; padding: 16px; margin-top: 16px; }
+    .card h2 { margin: 0 0 10px; font-size: 16px; }
+    .risco { display: inline-block; padding: 2px 10px; border-radius: 999px;
+      font-size: 13px; font-weight: 700; }
+    .risco.alto { background: rgba(255,107,107,.15); color: var(--alto); }
+    .risco.medio { background: rgba(255,180,84,.15); color: var(--medio); }
+    .risco.baixo { background: rgba(79,209,139,.15); color: var(--baixo); }
+    .sinal { border-left: 3px solid var(--line); padding: 6px 0 6px 12px; margin: 8px 0; }
+    .sinal.alto { border-color: var(--alto); }
+    .sinal.medio { border-color: var(--medio); }
+    .sinal.baixo { border-color: var(--baixo); }
+    .sinal .tipo { font-weight: 600; }
+    .sinal .trecho { color: var(--muted); font-style: italic; }
+    .sugestao { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 10px 0; }
+    .sugestao .tom { font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+      color: var(--accent); font-weight: 700; }
+    .sugestao .texto { margin: 6px 0; white-space: pre-wrap; }
+    .sugestao .porque { color: var(--muted); font-size: 13px; }
+    .copiar { margin-top: 6px; background: transparent; color: var(--accent);
+      border: 1px solid var(--accent); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+    .copiar.ok { color: var(--baixo); border-color: var(--baixo); }
+    .aviso { color: var(--muted); font-size: 13px; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 12px; }
+    .erro { color: var(--alto); margin-top: 12px; }
+    .carregando { color: var(--muted); margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Assistente de Conversas</h1>
+    <p class="sub">Cole a conversa uma vez. Você recebe os sinais de golpe e as respostas sugeridas.
+      Nada é enviado ao Grindr — você copia a resposta que quiser e cola lá manualmente.</p>
+
+    <textarea id="conversa" placeholder="Cole aqui a conversa (pode incluir quem falou o quê)…"></textarea>
+    <button class="acao" id="analisar">Analisar conversa</button>
+
+    <div id="status"></div>
+    <div id="golpe"></div>
+    <div id="respostas"></div>
+
+    <p class="aviso">Este assistente sugere; quem decide e envia é você. Ele nunca acessa sua conta,
+      nunca se passa por você automaticamente e nunca marca encontro sozinho.</p>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const escapar = (s) => (s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+    async function post(url, conversa) {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ conversa }),
+      });
+      if (!r.ok) throw new Error("Falha na requisição (" + r.status + ")");
+      return r.json();
+    }
+
+    function renderGolpe(rel) {
+      const sinais = (rel.sinais || []).map((s) => `
+        <div class="sinal ${escapar(s.gravidade)}">
+          <div class="tipo">${escapar(s.tipo)} <span class="risco ${escapar(s.gravidade)}">${escapar(s.gravidade)}</span></div>
+          ${s.trecho ? `<div class="trecho">“${escapar(s.trecho)}”</div>` : ""}
+          <div>${escapar(s.explicacao)}</div>
+        </div>`).join("");
+      $("golpe").innerHTML = `
+        <div class="card">
+          <h2>🕵️ Sinais de golpe — risco: <span class="risco ${escapar(rel.nivel_de_risco)}">${escapar(rel.nivel_de_risco)}</span></h2>
+          <p>${escapar(rel.resumo)}</p>
+          ${sinais || "<p class='sub'>Nenhum sinal claro encontrado.</p>"}
+          <p><strong>Recomendação:</strong> ${escapar(rel.recomendacao)}</p>
+        </div>`;
+    }
+
+    function renderRespostas(res) {
+      const itens = (res.sugestoes || []).map((s, i) => `
+        <div class="sugestao">
+          <div class="tom">${escapar(s.tom)}</div>
+          <div class="texto" id="txt${i}">${escapar(s.texto)}</div>
+          <div class="porque">${escapar(s.porque)}</div>
+          <button class="copiar" data-i="${i}">Copiar</button>
+        </div>`).join("");
+      $("respostas").innerHTML = `<div class="card"><h2>💬 Respostas sugeridas</h2>${itens}</div>`;
+      document.querySelectorAll(".copiar").forEach((b) => {
+        b.addEventListener("click", async () => {
+          const i = b.getAttribute("data-i");
+          await navigator.clipboard.writeText($("txt" + i).innerText);
+          b.textContent = "Copiado ✓"; b.classList.add("ok");
+          setTimeout(() => { b.textContent = "Copiar"; b.classList.remove("ok"); }, 1500);
+        });
+      });
+    }
+
+    $("analisar").addEventListener("click", async () => {
+      const conversa = $("conversa").value.trim();
+      if (!conversa) { $("status").innerHTML = "<p class='erro'>Cole uma conversa primeiro.</p>"; return; }
+      $("status").innerHTML = "<p class='carregando'>Analisando…</p>";
+      $("golpe").innerHTML = ""; $("respostas").innerHTML = "";
+      $("analisar").disabled = true;
+      try {
+        const [golpe, respostas] = await Promise.all([
+          post("/api/golpe", conversa),
+          post("/api/respostas", conversa),
+        ]);
+        $("status").innerHTML = "";
+        renderGolpe(golpe);
+        renderRespostas(respostas);
+      } catch (e) {
+        $("status").innerHTML = "<p class='erro'>Erro: " + escapar(e.message) +
+          ". Verifique se a chave da API está configurada no arquivo .env.</p>";
+      } finally {
+        $("analisar").disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

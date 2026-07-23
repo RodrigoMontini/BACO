@@ -1,0 +1,32 @@
+{
+  "_leia_me": "Copie este arquivo para 'preferencias.json' e edite com o SEU jeito. Quanto mais específico, mais o assistente escreve parecido com você. Nada aqui é enviado para lugar nenhum além da API da Claude na hora de gerar as sugestões.",
+
+  "sobre_mim": "Descreva você em uma ou duas frases: idade aproximada, cidade, o que curte fazer, o clima que quer passar (ex: tranquilo, safado, direto, romântico).",
+
+  "estilo_de_mensagem": {
+    "tom": "Ex: descontraído e direto, com humor, sem forçar.",
+    "usa_emoji": true,
+    "tamanho": "curto",
+    "girias_ou_expressoes": ["ex: 'bora', 'de boa', 'kkk'"],
+    "evitar": ["Ex: textão, ser meloso demais, mandar 'oi' seco"]
+  },
+
+  "o_que_procuro": "Ex: encontro casual, algo sem compromisso, ver se rola química antes de marcar.",
+
+  "perfis_que_curto": [
+    {
+      "descricao": "Descreva um perfil/pessoa que você curtiu de verdade e o porquê.",
+      "o_que_gostei": ["ex: papo esperto", "ex: fotos naturais, sem ser forçado", "ex: foi direto mas educado"]
+    }
+  ],
+
+  "limites": [
+    "Coisas que você NÃO topa e o assistente nunca deve sugerir. Ex: mandar foto íntima antes de conversar, combinar antes de ter certeza, ir para fora do app rápido demais."
+  ],
+
+  "regras_de_seguranca": {
+    "sempre_pedir_mais_fotos_ou_video_antes_de_marcar": true,
+    "preferir_primeiro_encontro_em_local_publico": true,
+    "nunca_mandar_dinheiro_ou_dados": true
+  }
+}
