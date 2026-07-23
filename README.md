@@ -60,6 +60,39 @@ Depois abra no navegador: http://127.0.0.1:8000
   para gerar as sugestões — como em qualquer app que usa a API.
 - Nada é publicado, salvo em banco de dados, nem compartilhado com terceiros.
 
+## Bot do Telegram (assistente que responde sozinho)
+
+Além do assistente que sugere respostas, tem um **chatbot de Telegram** que
+conversa com as pessoas sozinho — sempre deixando claro que é o **seu
+assistente** (um robô), nunca fingindo ser você. Quando a conversa evolui para
+marcar um encontro, ele avisa que vai passar para você confirmar (não marca
+sozinho).
+
+Ele roda no **Telegram** (canal onde bots são oficiais e permitidos). Não se
+conecta ao Grindr.
+
+Como rodar:
+
+```bash
+# 1. Crie um bot no Telegram: fale com o @BotFather, mande /newbot, siga os
+#    passos e copie o token que ele te der.
+
+# 2. Instale as dependências (se ainda não instalou)
+pip install -r requirements.txt
+
+# 3. No .env, preencha TELEGRAM_BOT_TOKEN e ANTHROPIC_API_KEY
+cp .env.example .env   # e edite
+
+# 4. (Opcional) Personalize como o bot se apresenta e conversa
+cp persona.exemplo.json persona.json   # e edite
+
+# 5. Suba o bot
+python bot_telegram.py
+```
+
+Depois é só procurar o seu bot no Telegram pelo nome que você deu e mandar
+`/start`.
+
 ## Estrutura
 
 ```

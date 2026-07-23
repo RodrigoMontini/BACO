@@ -4,3 +4,4 @@ __pycache__/
 preferencias.json
 .venv/
 venv/
+persona.json
